@@ -79,7 +79,7 @@ class VideoPlayer:
             return False, "未安装 python-vlc (pip install python-vlc)"
 
         try:
-            self.vlc_instance = vlc.Instance("--network-caching=500", "--no-video-title-show")
+            self.vlc_instance = vlc.Instance("--network-caching=500", "--no-video-title-show", "--quiet")
             if not self.vlc_instance:
                 return False, "VLC实例创建失败"
         except (OSError, FileNotFoundError) as e:
