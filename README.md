@@ -34,8 +34,17 @@
 
 ```bash
 pip install requests
-pip install tkinterweb   # 可选，安装后可在应用内嵌入播放B站视频
+pip install python-vlc   # 应用内播放必需
 ```
+
+### 应用内播放
+
+要实现应用内播放视频，需要同时安装以下两个组件：
+
+1. **VLC播放器**（必需）：[https://www.videolan.org/](https://www.videolan.org/)
+2. **python-vlc**（必需）：`pip install python-vlc`
+
+> 如果未安装 VLC播放器，点击视频会自动回退到浏览器打开。
 
 ## 运行方式
 
@@ -65,5 +74,5 @@ python trans.py
 
 - **GUI 框架**：Tkinter
 - **视频搜索**：B站搜索 API
-- **视频播放**：B站官方 iframe 嵌入播放器 / 浏览器回退
+- **视频播放**：python-vlc 嵌入 VLC播放器 / 浏览器回退
 - **语言**：Python 3

@@ -55,16 +55,7 @@ class AppGUI:
         right_frame = tk.Frame(main_pane, bg=bg)
         main_pane.add(right_frame, minsize=450, width=680)
 
-        right_canvas = tk.Canvas(right_frame, bg=bg, highlightthickness=0)
-        right_scrollbar = ttk.Scrollbar(right_frame, orient="vertical", command=right_canvas.yview)
-        right_inner = tk.Frame(right_canvas, bg=bg)
-        right_inner.bind("<Configure>", lambda e: right_canvas.configure(scrollregion=right_canvas.bbox("all")))
-        right_canvas.create_window((0, 0), window=right_inner, anchor="nw")
-        right_canvas.configure(yscrollcommand=right_scrollbar.set)
-        right_scrollbar.pack(side="right", fill="y")
-        right_canvas.pack(side="left", fill="both", expand=True)
-
-        self._build_right_panel(right_inner, bg, f)
+        self._build_right_panel(right_frame, bg, f)
 
     def _build_left_panel(self, parent, bg, f):
         """构建左侧简谱转调面板"""
@@ -120,44 +111,51 @@ class AppGUI:
         self.result_text.pack(padx=20, pady=3, fill='x')
 
     def _build_right_panel(self, parent, bg, f):
-        """构建右侧视频搜索面板"""
-        # 搜索标题
-        tk.Label(parent, text="B站视频搜索", font=(f, 22, "bold"),
-                 bg=bg, fg='#333').pack(pady=(15, 10))
-
-        # 搜索栏
+        """构建右侧视频搜索面板（播放器自适应填充，结果列表固定底部）"""
+        # 搜索栏（固定顶部）
         search_frame = tk.Frame(parent, bg=bg)
-        search_frame.pack(pady=5, padx=20, fill='x')
+        search_frame.pack(pady=(10, 2), padx=10, fill='x')
 
         self.search_var = tk.StringVar()
         search_entry = tk.Entry(search_frame, textvariable=self.search_var,
                                 font=(f, 12), relief='flat', bg='white')
-        search_entry.pack(side='left', fill='x', expand=True, padx=12, pady=6, ipady=4)
+        search_entry.pack(side='left', fill='x', expand=True, padx=(0, 8), ipady=4)
         search_entry.bind("<Return>", lambda e: self._do_search())
 
         tk.Button(search_frame, text="搜索", command=self._do_search,
                   font=(f, 11), bg='#fb7299', fg='white',
-                  relief='flat', padx=18, pady=6, cursor='hand2').pack(side='left', padx=(8, 0))
+                  relief='flat', padx=18, pady=4, cursor='hand2').pack(side='left')
 
         self.search_status = tk.StringVar(value="输入曲名搜索B站视频")
         tk.Label(parent, textvariable=self.search_status, font=(f, 9),
-                 bg=bg, fg='#999').pack(pady=(2, 5))
+                 bg=bg, fg='#999').pack(pady=(0, 2))
 
-        # 视频播放区
-        self.player_frame = tk.Frame(parent, bg='#333', height=380)
-        self.player_frame.pack(padx=20, pady=5, fill='x')
-        self.player_frame.pack_propagate(False)
-
+        # 视频播放区（自适应填充剩余空间）
+        self.player_frame = tk.Frame(parent, bg='#333')
+        self.player_frame.pack(padx=10, pady=5, fill='both', expand=True)
         self.player = VideoPlayer(self.player_frame)
 
-        # 视频列表
-        list_label_frame = tk.Frame(parent, bg=bg)
-        list_label_frame.pack(fill='x', padx=20, pady=(10, 3))
-        tk.Label(list_label_frame, text="搜索结果", font=(f, 12, "bold"),
-                 bg=bg, fg='#333').pack(side='left')
+        # 搜索结果列表（固定底部，可滚动）
+        list_label = tk.Label(parent, text="搜索结果", font=(f, 11, "bold"),
+                              bg=bg, fg='#333', anchor='w')
+        list_label.pack(fill='x', padx=10, pady=(2, 0))
 
-        self.video_list_container = tk.Frame(parent, bg=bg)
-        self.video_list_container.pack(padx=20, pady=3, fill='both', expand=True)
+        list_outer = tk.Frame(parent, bg=bg, height=200)
+        list_outer.pack(padx=10, pady=(2, 8), fill='x')
+        list_outer.pack_propagate(False)
+
+        list_canvas = tk.Canvas(list_outer, bg=bg, highlightthickness=0)
+        list_scrollbar = ttk.Scrollbar(list_outer, orient="vertical", command=list_canvas.yview)
+        self.video_list_container = tk.Frame(list_canvas, bg=bg)
+
+        self.video_list_container.bind(
+            "<Configure>",
+            lambda e: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
+        list_canvas.create_window((0, 0), window=self.video_list_container, anchor="nw")
+        list_canvas.configure(yscrollcommand=list_scrollbar.set)
+
+        list_scrollbar.pack(side="right", fill="y")
+        list_canvas.pack(side="left", fill="both", expand=True)
 
     # ===== 事件处理 =====
 
@@ -263,7 +261,9 @@ class AppGUI:
             bvid = item["bvid"]
             title_full = item["title"]
             for widget in [row_frame, idx_label, title_label, meta_label]:
-                widget.bind("<Button-1>", lambda e, b=bvid, t=title_full: self.player.play(b, t))
+                widget.bind("<Button-1>",
+                            lambda e, b=bvid, t=title_full: self.player.play(
+                                b, t, stream_getter=self.searcher.get_stream_url))
 
             def _on_enter(e, frame=row_frame):
                 frame.configure(bg='#fce4ec')
