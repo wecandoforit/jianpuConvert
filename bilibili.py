@@ -34,6 +34,7 @@ class BilibiliSearcher:
         buvid3 = uuid.uuid4().hex + uuid.uuid4().hex[:4]
         session.cookies.set("buvid3", buvid3, domain=".bilibili.com")
         session.cookies.set("buvid4", buvid3[:8], domain=".bilibili.com")
+        session.cookies.set("b_nut", str(int(__import__("time").time())), domain=".bilibili.com")
         return session
 
     def _safe_json(self, resp, context="请求"):
@@ -97,6 +98,80 @@ class BilibiliSearcher:
             print(f"搜索出错: {e}")
             return []
 
+    def _get_video_aid(self, bvid):
+        """通过bvid获取aid"""
+        try:
+            api_url = f"https://api.bilibili.com/x/web-interface/view?bvid={bvid}"
+            resp = self.session.get(api_url, timeout=10)
+            data = self._safe_json(resp, "获取视频aid")
+            if data and data.get("code") == 0:
+                return data["data"].get("aid")
+            return None
+        except Exception as e:
+            print(f"获取aid出错: {e}")
+            return None
+
+    def get_comments(self, bvid, page=1, page_size=5, sort=2):
+        """
+        获取视频评论
+        :param bvid: 视频BV号
+        :param page: 页码
+        :param page_size: 每页数量（B站限制1-50，默认5测试）
+        :param sort: 1=按时间, 2=按热度
+        :return: 评论列表
+        """
+        try:
+            aid = self._get_video_aid(bvid)
+            if not aid:
+                print("无法获取视频aid，无法加载评论")
+                return []
+
+            api_url = "https://api.bilibili.com/x/v2/reply"
+            params = {
+                "type": 1,       # 1=视频
+                "oid": aid,
+                "pn": page,
+                "ps": page_size,
+                "sort": sort,
+            }
+            resp = self.session.get(api_url, params=params, timeout=10)
+            data = self._safe_json(resp, "获取评论")
+            if not data:
+                return []
+            if data.get("code") != 0:
+                msg = data.get("message", "未知")
+                print(f"获取评论失败: {msg} (code={data.get('code')})")
+                return []
+
+            replies = data.get("data", {}).get("replies")
+            if replies is None:
+                return []
+
+            results = []
+            for r in replies:
+                member = r.get("member", {})
+                content = r.get("content", {})
+                results.append({
+                    "uname": member.get("uname", ""),
+                    "avatar": member.get("avatar", ""),
+                    "message": html.unescape(content.get("message", "")),
+                    "like": r.get("like", 0),
+                    "rcount": r.get("rcount", 0),
+                    "time": r.get("time", 0),
+                    "replies": [
+                        {
+                            "uname": sub.get("member", {}).get("uname", ""),
+                            "message": html.unescape(sub.get("content", {}).get("message", "")),
+                            "like": sub.get("like", 0),
+                        }
+                        for sub in (r.get("replies") or [])[:3]
+                    ],
+                })
+            return results
+        except Exception as e:
+            print(f"获取评论出错: {e}")
+            return []
+
     def get_stream_url(self, bvid):
         """
         获取视频流直链（用于VLC等播放器直接播放）
@@ -110,6 +185,7 @@ class BilibiliSearcher:
             data = self._safe_json(resp, "获取视频信息")
             if not data:
                 return None
+            if data.get("code") != 0:
                 print(f"获取视频信息失败: {data.get('message')}")
                 return None
 
@@ -128,7 +204,8 @@ class BilibiliSearcher:
             }
             resp = self.session.get(playurl_api, params=params, timeout=10)
             play_data = self._safe_json(resp, "获取流地址")
-
+            if not play_data:
+                return None
             if play_data.get("code") != 0:
                 print(f"获取流地址失败: {play_data.get('message')}")
                 return None
