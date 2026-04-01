@@ -47,12 +47,17 @@ class VideoPlayer:
         """尝试使用 tkinterweb 嵌入B站播放器"""
         try:
             from tkinterweb import HtmlFrame
-            browser = HtmlFrame(self.frame)
+            browser = HtmlFrame(self.frame, messages_enabled=False)
             browser.pack(fill='both', expand=True)
-            url = f"{self.player_url}?isOutside=true&bvid={bvid}&high_quality=1&danmaku=0"
+            url = (f"{self.player_url}?isOutside=true&bvid={bvid}"
+                   f"&high_quality=1&danmaku=0&autoplay=1")
             browser.load_url(url)
             return True
-        except Exception:
+        except ImportError:
+            print("未安装 tkinterweb，将使用浏览器打开视频")
+            return False
+        except Exception as e:
+            print(f"嵌入播放失败: {e}")
             return False
 
     def _fallback_browser(self, bvid, title):

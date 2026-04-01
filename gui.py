@@ -197,6 +197,27 @@ class AppGUI:
         for w in self.video_list_container.winfo_children():
             w.destroy()
 
+    @staticmethod
+    def _format_play_count(count):
+        """格式化播放量"""
+        if count is None:
+            return ""
+        count = int(count)
+        if count >= 10000:
+            return f"{count / 10000:.1f}万"
+        return str(count)
+
+    @staticmethod
+    def _format_pubdate(timestamp):
+        """格式化上传时间戳为可读日期"""
+        if not timestamp:
+            return ""
+        try:
+            from datetime import datetime
+            return datetime.fromtimestamp(int(timestamp)).strftime("%Y-%m-%d")
+        except (ValueError, OSError):
+            return ""
+
     def _display_results(self, results):
         if not results:
             self.search_status.set("未找到相关视频")
@@ -222,7 +243,19 @@ class AppGUI:
                                    bg='white', fg='#333', anchor='w')
             title_label.pack(side='left', fill='x', expand=True, padx=4)
 
-            meta_text = f"{item.get('duration', '')}  {item.get('author', '')}"
+            play_str = self._format_play_count(item.get("play", 0))
+            pubdate_str = self._format_pubdate(item.get("pubdate", 0))
+            parts = []
+            if play_str:
+                parts.append(f"播放 {play_str}")
+            if item.get("duration"):
+                parts.append(item["duration"])
+            if pubdate_str:
+                parts.append(pubdate_str)
+            if item.get("author"):
+                parts.append(item["author"])
+            meta_text = "  ".join(parts)
+
             meta_label = tk.Label(row_frame, text=meta_text, font=("Microsoft YaHei", 9),
                                   bg='white', fg='#999')
             meta_label.pack(side='left', padx=(4, 8))

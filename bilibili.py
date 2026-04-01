@@ -52,6 +52,7 @@ class BilibiliSearcher:
                     "author": item.get("author", ""),
                     "duration": item.get("duration", ""),
                     "play": item.get("play", 0),
+                    "pubdate": item.get("pubdate", 0),
                     "description": html.unescape(
                         re.sub(r'<[^>]+>', '', item.get("description", ""))),
                     "pic": item.get("pic", "").replace("//", "https://"),
